@@ -1,0 +1,12 @@
+.env
+*.pyc
+__pycache__/
+.venv/
+venv/
+logs/
+*.log
+.DS_Store
+node_modules/
+*.pdf
+eval_*.json
+pc_eval_*.json

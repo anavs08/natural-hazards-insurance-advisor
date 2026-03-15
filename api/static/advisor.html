@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hazard Advisor</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0e0f;
+    --surface: #131618;
+    --surface2: #1a1d20;
+    --border: #252a2e;
+    --border2: #2e3438;
+    --text: #e8e4dc;
+    --muted: #5a6068;
+    --muted2: #7a8088;
+    --accent: #c8a96e;
+    --accent2: #e8c98e;
+    --risk-low: #4caf7d;
+    --risk-med: #f0c040;
+    --risk-high: #f07040;
+    --risk-vhigh: #e03040;
+    --tool-color: #6eb5c8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Subtle noise texture */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.4;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.75rem;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--bg);
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+
+  .logo-mark {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.3rem;
+    color: var(--accent);
+    letter-spacing: -0.01em;
+  }
+
+  .logo-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .header-badges {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    padding: 0.2rem 0.55rem;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+
+  .badge-data { background: rgba(200,169,110,0.1); color: var(--accent); border: 1px solid rgba(200,169,110,0.2); }
+  .badge-live { background: rgba(76,175,125,0.1); color: var(--risk-low); border: 1px solid rgba(76,175,125,0.2); }
+
+  /* Layout */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 260px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    background: var(--surface);
+  }
+
+  .sidebar-section {
+    padding: 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+
+  .prompt-chip {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 0.6rem 0.75rem;
+    color: var(--text);
+    font-size: 0.78rem;
+    line-height: 1.4;
+    cursor: pointer;
+    margin-bottom: 0.5rem;
+    transition: all 0.15s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .prompt-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent2);
+    background: rgba(200,169,110,0.05);
+  }
+
+  .prompt-chip .chip-icon {
+    font-size: 0.8rem;
+    margin-right: 0.4rem;
+  }
+
+  /* Evidence panel */
+  .evidence-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.25rem;
+  }
+
+  .evidence-item {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted2);
+    opacity: 0;
+    transform: translateY(4px);
+    transition: all 0.3s;
+  }
+
+  .evidence-item.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .evidence-tool {
+    color: var(--tool-color);
+    margin-bottom: 0.4rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+  }
+
+  .evidence-key { color: var(--muted); }
+  .evidence-val { color: var(--text); }
+
+  /* Chat area */
+  .chat-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 2rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+
+  /* Welcome screen */
+  .welcome {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 2rem;
+    text-align: center;
+  }
+
+  .welcome-title {
+    font-family: 'Instrument Serif', serif;
+    font-size: 2.4rem;
+    color: var(--text);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .welcome-title em {
+    color: var(--accent);
+    font-style: italic;
+  }
+
+  .welcome-sub {
+    font-size: 0.88rem;
+    color: var(--muted2);
+    max-width: 400px;
+    line-height: 1.6;
+  }
+
+  .welcome-divider {
+    width: 40px;
+    height: 1px;
+    background: var(--border2);
+    margin: 0.5rem auto;
+  }
+
+  /* Messages */
+  .message {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    animation: fadeUp 0.3s ease forwards;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .message-role {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .message.user .message-role { color: var(--accent); }
+
+  .message-body {
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: var(--text);
+    max-width: 680px;
+  }
+
+  .message.user .message-body {
+    color: var(--text);
+    font-style: normal;
+  }
+
+  /* Tool call indicator */
+  .tool-call {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(110,181,200,0.08);
+    border: 1px solid rgba(110,181,200,0.2);
+    border-radius: 4px;
+    padding: 0.3rem 0.7rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--tool-color);
+    margin: 0.25rem 0;
+  }
+
+  .tool-call .spinner {
+    width: 8px; height: 8px;
+    border: 1.5px solid rgba(110,181,200,0.3);
+    border-top-color: var(--tool-color);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  .tool-call.done .spinner { display: none; }
+  .tool-call.done::before { content: '✓ '; }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Risk score card inline */
+  .risk-card {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin: 0.75rem 0;
+    max-width: 400px;
+  }
+
+  .risk-card-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .risk-score-display {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .risk-label {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.6rem;
+    font-weight: 400;
+  }
+
+  .risk-label.low    { color: var(--risk-low); }
+  .risk-label.medium { color: var(--risk-med); }
+  .risk-label.high   { color: var(--risk-high); }
+  .risk-label.very-high { color: var(--risk-vhigh); }
+
+  .risk-pct {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted2);
+  }
+
+  .risk-bar-wrap {
+    height: 3px;
+    background: var(--border2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 0.75rem;
+  }
+
+  .risk-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  .risk-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+
+  .risk-stat-item { display: flex; flex-direction: column; gap: 0.15rem; }
+  .risk-stat-label { font-size: 0.58rem; font-family: 'IBM Plex Mono', monospace; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  .risk-stat-val { font-size: 0.82rem; font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+
+  /* Disclaimer */
+  .disclaimer {
+    font-size: 0.68rem;
+    color: var(--muted);
+    font-style: italic;
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+    margin-top: 0.75rem;
+    line-height: 1.5;
+  }
+
+  /* Markdown-like formatting in message body */
+  .message-body strong { color: var(--accent2); font-weight: 500; }
+  .message-body em { color: var(--muted2); font-style: italic; }
+  .message-body code {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.82em;
+    background: var(--surface2);
+    padding: 0.1em 0.3em;
+    border-radius: 3px;
+    color: var(--tool-color);
+  }
+
+  /* Typing indicator */
+  .typing {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 0.5rem 0;
+  }
+
+  .typing span {
+    width: 5px; height: 5px;
+    background: var(--muted);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+    40% { transform: translateY(-4px); opacity: 1; }
+  }
+
+  /* Input area */
+  .input-area {
+    padding: 1.25rem 2.5rem 1.5rem;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .input-wrap {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    transition: border-color 0.2s;
+  }
+
+  .input-wrap:focus-within {
+    border-color: var(--accent);
+  }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    resize: none;
+    max-height: 120px;
+    min-height: 24px;
+  }
+
+  textarea::placeholder { color: var(--muted); }
+
+  .send-btn {
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    border: none;
+    background: var(--accent);
+    color: var(--bg);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s;
+    font-size: 0.9rem;
+  }
+
+  .send-btn:hover { background: var(--accent2); }
+  .send-btn:disabled { background: var(--border2); color: var(--muted); cursor: not-allowed; }
+
+  .input-hint {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+    text-align: center;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* API key warning */
+  .api-warning {
+    background: rgba(240,112,64,0.08);
+    border: 1px solid rgba(240,112,64,0.25);
+    border-radius: 6px;
+    padding: 0.6rem 1rem;
+    font-size: 0.75rem;
+    color: var(--risk-high);
+    margin-bottom: 0.75rem;
+    font-family: 'IBM Plex Mono', monospace;
+    display: none;
+  }
+</style>
+  <!-- Chart.js for inline data visualisations -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-mark">Hazard Advisor</span>
+    <span class="logo-sub">Phase 3 · Natural Hazards Insurance</span>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-data">2.6M Records</span>
+    <span class="badge badge-live">● Live DB</span>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Suggested Questions</div>
+      <button class="prompt-chip" onclick="usePrompt(this)">
+        <span class="chip-icon">🌊</span>What's the flood risk for ZIP code 77001 in Houston?
+      </button>
+      <button class="prompt-chip" onclick="usePrompt(this)">
+        <span class="chip-icon">💰</span>Is a $3,200/year flood premium fair for New Orleans?
+      </button>
+      <button class="prompt-chip" onclick="usePrompt(this)">
+        <span class="chip-icon">🌪</span>How bad is tornado risk in Harris County, Texas?
+      </button>
+      <button class="prompt-chip" onclick="usePrompt(this)">
+        <span class="chip-icon">🏠</span>What steps can I take to lower my flood insurance premium?
+      </button>
+      <button class="prompt-chip" onclick="usePrompt(this)">
+        <span class="chip-icon">📋</span>What does a standard NFIP flood policy cover?
+      </button>
+      <button class="prompt-chip" onclick="usePrompt(this)">
+        <span class="chip-icon">🌍</span>Compare flood risk: Miami Beach vs New Orleans
+      </button>
+    </div>
+
+    <div class="sidebar-section" style="flex:1; overflow-y:auto;">
+      <div class="sidebar-label">Evidence Trail</div>
+      <div id="evidence-list"></div>
+    </div>
+
+    <div class="sidebar-section" style="border-bottom:none;">
+      <div class="sidebar-label">Settings</div>
+      <div style="display:flex;flex-direction:column;gap:0.4rem;">
+        <label style="font-size:0.7rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;">API Endpoint</label>
+        <input id="api-endpoint" type="text" value="http://localhost:5001"
+          style="background:var(--surface2);border:1px solid var(--border2);border-radius:4px;padding:0.35rem 0.5rem;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:0.7rem;width:100%;outline:none;">
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div class="chat-area">
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-title">Know your risk.<br><em>Understand your coverage.</em></div>
+        <div class="welcome-divider"></div>
+        <div class="welcome-sub">
+          Ask anything about natural hazard risk, flood insurance premiums, policy coverage, or risk reduction — backed by 2.6 million real data points.
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="api-warning" id="api-warning">
+        ⚠ Could not reach API at <span id="warning-url"></span> — check that Flask is running on port 5001
+      </div>
+      <div class="input-wrap">
+        <input type="file" id="file-input" accept=".pdf,image/*" style="display:none" onchange="handleFileUpload(event)">
+        <button class="send-btn" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border2)" onclick="document.getElementById('file-input').click()" title="Upload policy document (PDF or image)">📎</button>
+        <textarea
+          id="input"
+          placeholder="Ask about flood risk, premiums, or paste/upload your policy..."
+          rows="1"
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">↑</button>
+      </div>
+      <div class="input-hint">Powered by Claude · Data from USGS, NOAA, OpenFEMA · Not insurance advice</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API_BASE = () => document.getElementById('api-endpoint').value.trim();
+let conversationHistory = [];
+let isLoading = false;
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+// Safety reset — if isLoading gets stuck, clicking the input resets it
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('input').addEventListener('focus', () => {
+    const btn = document.getElementById('send-btn');
+    if (btn && btn.disabled && !isLoading) {
+      btn.disabled = false;
+    }
+  });
+});
+
+function usePrompt(btn) {
+  const text = btn.innerText.replace(/^[^\w]+/, '').trim();
+  document.getElementById('input').value = text;
+  document.getElementById('input').focus();
+  autoResize(document.getElementById('input'));
+}
+
+function hideWelcome() {
+  const w = document.getElementById('welcome');
+  if (w) w.remove();
+}
+
+function scrollToBottom() {
+  const m = document.getElementById('messages');
+  m.scrollTop = m.scrollHeight;
+}
+
+function fmt(n) {
+  if (n == null) return '—';
+  return Number(n).toLocaleString();
+}
+
+function fmtDollar(n) {
+  if (n == null) return '—';
+  const v = Number(n);
+  if (v >= 1e9) return '$' + (v/1e9).toFixed(1) + 'B';
+  if (v >= 1e6) return '$' + (v/1e6).toFixed(1) + 'M';
+  if (v >= 1e3) return '$' + (v/1e3).toFixed(0) + 'K';
+  return '$' + v.toFixed(0);
+}
+
+// ============================================================
+// EVIDENCE TRAIL
+// ============================================================
+function addEvidence(toolName, result) {
+  const list = document.getElementById('evidence-list');
+  const item = document.createElement('div');
+  item.className = 'evidence-item';
+
+  let content = `<div class="evidence-tool">⚙ ${toolName}</div>`;
+
+  if (result.risk_label) {
+    content += `<div><span class="evidence-key">risk: </span><span class="evidence-val">${result.risk_label} (${result.percentile}th pct)</span></div>`;
+    content += `<div><span class="evidence-key">claims: </span><span class="evidence-val">${fmt(result.total_claims)}</span></div>`;
+    content += `<div><span class="evidence-key">damage: </span><span class="evidence-val">${fmtDollar(result.total_damage)}</span></div>`;
+  } else if (result.summary) {
+    content += `<div class="evidence-val" style="line-height:1.4">${result.summary.slice(0, 120)}...</div>`;
+  } else {
+    content += `<div class="evidence-val">${JSON.stringify(result).slice(0, 100)}...</div>`;
+  }
+
+  item.innerHTML = content;
+  list.appendChild(item);
+  setTimeout(() => item.classList.add('visible'), 50);
+}
+
+// ============================================================
+// RISK CARD
+// ============================================================
+function buildRiskCard(result) {
+  const label = result.risk_label || '';
+  const cls = label.toLowerCase().replace(' ', '-');
+  const pct = result.percentile || 0;
+
+  const colors = {
+    'low': 'var(--risk-low)',
+    'medium': 'var(--risk-med)',
+    'high': 'var(--risk-high)',
+    'very-high': 'var(--risk-vhigh)',
+  };
+  const color = colors[cls] || 'var(--muted2)';
+
+  return `
+    <div class="risk-card">
+      <div class="risk-card-label">Flood Risk Score · ${result.county_fips} · ${result.state}</div>
+      <div class="risk-score-display">
+        <span class="risk-label ${cls}">${label}</span>
+        <span class="risk-pct">${pct}th percentile nationally</span>
+      </div>
+      <div class="risk-bar-wrap">
+        <div class="risk-bar-fill" style="width:${pct}%;background:${color}"></div>
+      </div>
+      <div class="risk-stats">
+        <div class="risk-stat-item">
+          <span class="risk-stat-label">Total Claims</span>
+          <span class="risk-stat-val">${fmt(result.total_claims)}</span>
+        </div>
+        <div class="risk-stat-item">
+          <span class="risk-stat-label">Avg Damage</span>
+          <span class="risk-stat-val">${fmtDollar(result.avg_amount_paid)}</span>
+        </div>
+        <div class="risk-stat-item">
+          <span class="risk-stat-label">Years of Data</span>
+          <span class="risk-stat-val">${result.years_of_data}</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// MESSAGE RENDERING
+// ============================================================
+function renderText(text) {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/`(.*?)`/g, '<code>$1</code>')
+    .replace(/\n/g, '<br>');
+}
+
+function appendUserMessage(text) {
+  hideWelcome();
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'message user';
+  div.innerHTML = `
+    <div class="message-role">You</div>
+    <div class="message-body">${renderText(text)}</div>
+  `;
+  msgs.appendChild(div);
+  scrollToBottom();
+}
+
+function createAssistantMessage() {
+  hideWelcome();
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'message assistant';
+  div.innerHTML = `
+    <div class="message-role">Hazard Advisor</div>
+    <div class="message-body" id="current-response">
+      <div class="typing"><span></span><span></span><span></span></div>
+    </div>
+  `;
+  msgs.appendChild(div);
+  scrollToBottom();
+  return div;
+}
+
+// ============================================================
+// SEND MESSAGE
+// ============================================================
+async function sendMessage() {
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if (!text || isLoading) return;
+
+  isLoading = true;
+  document.getElementById('send-btn').disabled = true;
+  document.getElementById('api-warning').style.display = 'none';
+
+  // Safety: force-reset isLoading after 60s no matter what
+  const loadingTimeout = setTimeout(() => {
+    isLoading = false;
+    document.getElementById('send-btn').disabled = false;
+  }, 60000);
+
+  input.value = '';
+  input.style.height = 'auto';
+
+  // Add to history
+  conversationHistory.push({ role: 'user', content: text });
+  appendUserMessage(text);
+
+  // Create assistant message container
+  const msgDiv = createAssistantMessage();
+  const bodyEl = document.getElementById('current-response');
+  bodyEl.removeAttribute('id');
+
+  let fullText = '';
+  let toolCallEls = {};
+  let pendingRiskResult = null;
+
+  try {
+    const resp = await fetch(`${API_BASE()}/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Session-ID': 'chat-' + Date.now(),
+      },
+      body: JSON.stringify({ messages: conversationHistory }),
+    });
+
+    if (!resp.ok) {
+      throw new Error(`API returned ${resp.status}`);
+    }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const event = JSON.parse(line);
+          handleEvent(event, bodyEl, toolCallEls);
+          if (event.type === 'tool_result' && event.result?.risk_label) {
+            pendingRiskResult = event.result;
+          }
+        } catch(e) {}
+      }
+    }
+
+    // Add risk card if we got a score
+    if (pendingRiskResult) {
+      const cardDiv = document.createElement('div');
+      cardDiv.innerHTML = buildRiskCard(pendingRiskResult);
+      bodyEl.appendChild(cardDiv);
+    }
+
+    // Store assistant response in history
+    conversationHistory.push({ role: 'assistant', content: fullText });
+
+  } catch (err) {
+    bodyEl.innerHTML = `<em style="color:var(--muted2)">Could not reach the API. Make sure Flask is running on port 5001.</em>`;
+    document.getElementById('api-warning').style.display = 'block';
+    document.getElementById('warning-url').textContent = API_BASE();
+    conversationHistory.pop(); // remove failed user message
+  }
+
+  isLoading = false;
+  clearTimeout(loadingTimeout);
+  document.getElementById('send-btn').disabled = false;
+  scrollToBottom();
+
+  function handleEvent(event, bodyEl, toolCallEls) {
+    if (event.type === 'text') {
+      fullText += event.text;
+      // Clear typing indicator on first text
+      const typing = bodyEl.querySelector('.typing');
+      if (typing) typing.remove();
+
+      let textDiv = bodyEl.querySelector('.response-text');
+      if (!textDiv) {
+        textDiv = document.createElement('div');
+        textDiv.className = 'response-text';
+        bodyEl.appendChild(textDiv);
+      }
+      textDiv.innerHTML = renderText(fullText);
+      scrollToBottom();
+    }
+
+    else if (event.type === 'tool_start') {
+      const typing = bodyEl.querySelector('.typing');
+      if (typing) typing.remove();
+
+      const el = document.createElement('div');
+      el.className = 'tool-call';
+      el.innerHTML = `<div class="spinner"></div> Querying ${event.tool.replace(/_/g, ' ')}...`;
+      bodyEl.appendChild(el);
+      toolCallEls[event.tool] = el;
+      scrollToBottom();
+    }
+
+    else if (event.type === 'tool_result') {
+      const el = toolCallEls[event.tool];
+      if (el) {
+        el.classList.add('done');
+        el.innerHTML = `✓ ${event.tool.replace(/_/g, ' ')} complete`;
+      }
+      addEvidence(event.tool, event.result);
+    }
+
+    else if (event.type === 'chart') {
+      renderChart(event, bodyEl);
+    }
+  }
+}
+
+// ============================================================
+// FILE UPLOAD — policy documents
+// ============================================================
+let pendingFile = null;
+
+async function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  pendingFile = file;
+  const input = document.getElementById('input');
+  input.value = `[Attached: ${file.name}] What does this policy cover and are there any important gaps?`;
+  autoResize(input);
+
+  // Show attachment indicator
+  const wrap = document.querySelector('.input-wrap');
+  let badge = document.getElementById('file-badge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.id = 'file-badge';
+    badge.style.cssText = 'font-family:"IBM Plex Mono",monospace;font-size:0.65rem;color:var(--tool-color);padding:0.2rem 0.5rem;background:rgba(110,181,200,0.08);border:1px solid rgba(110,181,200,0.2);border-radius:4px;margin-bottom:0.4rem;';
+    wrap.parentNode.insertBefore(badge, wrap);
+  }
+  badge.textContent = `📎 ${file.name} (${(file.size/1024).toFixed(0)}KB) — ready to analyze`;
+  badge.style.cssText = 'font-size:0.72rem;color:var(--accent);padding:0.25rem 0.6rem;background:rgba(110,181,200,0.12);border:1px solid rgba(110,181,200,0.3);border-radius:6px;margin-bottom:0.4rem;display:inline-flex;align-items:center;gap:0.4rem;';
+}
+
+async function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// Override sendMessage to handle file uploads
+const _originalSend = sendMessage;
+window.sendMessage = async function() {
+  if (pendingFile) {
+    const file = pendingFile;
+    pendingFile = null;
+    const badge = document.getElementById('file-badge');
+    if (badge) badge.remove();
+
+    const input = document.getElementById('input');
+    const userText = input.value.trim();
+    input.value = '';
+    input.style.height = 'auto';
+
+    if (!userText || isLoading) return;
+    isLoading = true;
+    document.getElementById('send-btn').disabled = true;
+    document.getElementById('api-warning').style.display = 'none';
+
+    hideWelcome();
+
+    // Show user message with file attachment indicator
+    const msgs = document.getElementById('messages');
+    const userDiv = document.createElement('div');
+    userDiv.className = 'message user';
+    userDiv.innerHTML = `
+      <div class="message-role">You</div>
+      <div class="message-body">
+        <div style="display:inline-flex;align-items:center;gap:0.4rem;background:rgba(110,181,200,0.12);border:1px solid rgba(110,181,200,0.25);border-radius:6px;padding:0.2rem 0.5rem;font-size:0.72rem;color:var(--accent);margin-bottom:0.4rem;">
+          📎 <span style="font-family:'IBM Plex Mono',monospace;">${file.name}</span>
+          <span style="color:var(--muted);font-size:0.65rem;">(${(file.size/1024).toFixed(0)}KB)</span>
+        </div>
+        <div>${renderText(userText)}</div>
+      </div>
+    `;
+    msgs.appendChild(userDiv);
+    scrollToBottom();
+
+    // Upload and analyze the file first
+    const msgDiv = createAssistantMessage();
+    const bodyEl = msgDiv.querySelector('.message-body');
+    bodyEl.innerHTML = `<div class="tool-call"><div class="spinner"></div> Extracting policy from <strong>${file.name}</strong>...</div>`;
+
+    try {
+      const b64 = await fileToBase64(file);
+      const isImage = file.type.startsWith('image/');
+      const analyzePayload = isImage
+        ? { image: b64, media_type: file.type }
+        : { pdf: b64 };
+
+      const analyzeResp = await fetch(`${API_BASE()}/policy/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Session-ID': 'chat-' + Date.now() },
+        body: JSON.stringify(analyzePayload),
+      });
+      const policyData = await analyzeResp.json();
+
+      // Build message with extracted policy as context
+      const policyContext = policyData.ok
+        ? `The user has uploaded their insurance policy. Here is the structured extraction:
+
+${JSON.stringify(policyData, null, 2)}
+
+User question: ${userText}`
+        : `The user tried to upload a policy but extraction failed: ${policyData.error}. User question: ${userText}`;
+
+      conversationHistory.push({ role: 'user', content: policyContext });
+      bodyEl.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+
+      // Now stream the advisor response
+      let fullText = '';
+      let toolCallEls = {};
+
+      const resp = await fetch(`${API_BASE()}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Session-ID': 'chat-' + Date.now() },
+        body: JSON.stringify({ messages: conversationHistory }),
+      });
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            const event = JSON.parse(line);
+            if (event.type === 'text') {
+              fullText += event.text;
+              const typing = bodyEl.querySelector('.typing');
+              if (typing) typing.remove();
+              let textDiv = bodyEl.querySelector('.response-text');
+              if (!textDiv) { textDiv = document.createElement('div'); textDiv.className = 'response-text'; bodyEl.appendChild(textDiv); }
+              textDiv.innerHTML = renderText(fullText);
+              scrollToBottom();
+            }
+          } catch(e) {}
+        }
+      }
+      conversationHistory.push({ role: 'assistant', content: fullText });
+
+      // Show policy flags if any
+      if (policyData.flags && policyData.flags.length > 0) {
+        const flagsDiv = document.createElement('div');
+        flagsDiv.style.cssText = 'margin-top:0.75rem;display:flex;flex-direction:column;gap:0.4rem;';
+        policyData.flags.forEach(f => {
+          const colors = { high: 'var(--risk-vhigh)', medium: 'var(--risk-high)', info: 'var(--tool-color)' };
+          const color = colors[f.severity] || 'var(--muted2)';
+          const el = document.createElement('div');
+          el.style.cssText = `background:var(--surface2);border:1px solid ${color}33;border-left:3px solid ${color};border-radius:4px;padding:0.6rem 0.75rem;`;
+          el.innerHTML = `<div style="font-size:0.72rem;font-weight:500;color:${color};margin-bottom:0.2rem">${f.title}</div><div style="font-size:0.72rem;color:var(--muted2);line-height:1.4">${f.detail}</div>`;
+          flagsDiv.appendChild(el);
+        });
+        bodyEl.appendChild(flagsDiv);
+      }
+
+    } catch(e) {
+      bodyEl.innerHTML = `<em style="color:var(--muted2)">Error analyzing document: ${e.message}</em>`;
+    }
+
+    isLoading = false;
+    document.getElementById('send-btn').disabled = false;
+    scrollToBottom();
+    return;
+  }
+  _originalSend();
+};
+
+// ============================================================
+// CHART RENDERING ENGINE — Phase 9
+// Handles {"type": "chart", ...} events from the orchestrator.
+// Uses Chart.js 4 loaded from CDN.
+// ============================================================
+
+const _chartRegistry = {};  // chartId → Chart instance
+
+const CHART_STYLES = `
+  .chart-card {
+    background: var(--surface2, #1a2332);
+    border: 1px solid rgba(14,154,167,0.25);
+    border-radius: 10px;
+    padding: 14px 16px 12px;
+    margin: 10px 0 4px;
+    position: relative;
+  }
+  .chart-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: rgb(14,154,167);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .chart-subtitle {
+    font-size: 0.75rem;
+    color: rgba(248,249,250,0.55);
+    margin-bottom: 10px;
+  }
+  .chart-canvas-wrap { position: relative; width: 100%; }
+  .chart-canvas-wrap canvas { max-height: 260px; }
+  .chart-canvas-wrap.radar canvas { max-height: 300px; }
+
+  /* Horizontal gauge bar (single score) */
+  .gauge-wrap { padding: 4px 0 8px; }
+  .gauge-track {
+    position: relative; height: 20px; border-radius: 10px;
+    background: rgba(255,255,255,0.08); overflow: hidden; margin-bottom: 6px;
+  }
+  .gauge-fill {
+    height: 100%; border-radius: 10px;
+    transition: width 0.8s cubic-bezier(.4,0,.2,1);
+  }
+  .gauge-markers {
+    display: flex; justify-content: space-between;
+    font-size: 0.65rem; color: rgba(248,249,250,0.4);
+    font-family: 'IBM Plex Mono', monospace; margin-top: 2px;
+  }
+  .gauge-score-label {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 8px;
+  }
+  .gauge-score-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.6rem; font-weight: 700;
+  }
+  .gauge-risk-badge {
+    font-size: 0.72rem; font-weight: 600; padding: 2px 10px;
+    border-radius: 20px; font-family: 'IBM Plex Mono', monospace;
+  }
+  .gauge-stats {
+    display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px;
+  }
+  .gauge-stat { font-size: 0.72rem; }
+  .gauge-stat-label { color: rgba(248,249,250,0.45); }
+  .gauge-stat-value { color: rgba(248,249,250,0.85); font-weight: 600; }
+
+  /* Coverage comparison table */
+  .cov-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 6px; }
+  .cov-table th { color: rgba(248,249,250,0.5); font-weight: 500; padding: 4px 8px; text-align: left; font-size: 0.7rem; }
+  .cov-table td { padding: 5px 8px; border-top: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
+  .cov-table tr:hover td { background: rgba(255,255,255,0.03); }
+  .cov-nfip { color: rgb(13,110,253); }
+  .cov-private { color: rgb(14,154,167); }
+  .cov-gap-badge {
+    font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem;
+    background: rgba(220,53,69,0.15); color: rgb(220,53,69);
+    padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 6px;
+  }
+`;
+
+function _injectChartStyles() {
+  if (document.getElementById('chart-styles')) return;
+  const el = document.createElement('style');
+  el.id = 'chart-styles';
+  el.textContent = CHART_STYLES;
+  document.head.appendChild(el);
+}
+
+function _scoreColor(score) {
+  if (score >= 75) return 'rgb(220,53,69)';
+  if (score >= 50) return 'rgb(255,193,7)';
+  if (score >= 25) return 'rgb(255,153,0)';
+  return 'rgb(40,167,69)';
+}
+function _riskBadgeStyle(score) {
+  if (score >= 75) return 'background:rgba(220,53,69,0.15);color:rgb(220,53,69)';
+  if (score >= 50) return 'background:rgba(255,193,7,0.15);color:rgb(255,193,7)';
+  if (score >= 25) return 'background:rgba(255,153,0,0.15);color:rgb(255,153,0)';
+  return 'background:rgba(40,167,69,0.15);color:rgb(40,167,69)';
+}
+function _fmt(v) {
+  if (v == null) return '—';
+  if (typeof v === 'number') return v.toLocaleString();
+  return String(v);
+}
+
+// ── MAIN ENTRY POINT ────────────────────────────────────────
+function renderChart(event, container) {
+  _injectChartStyles();
+  if (!event || !event.chart_type) return;
+
+  const card = document.createElement('div');
+  card.className = 'chart-card';
+  card.innerHTML = `
+    <div class="chart-title">${event.title || ''}</div>
+    ${event.subtitle ? `<div class="chart-subtitle">${event.subtitle}</div>` : ''}
+  `;
+
+  const ct = event.chart_type;
+
+  if (ct === 'horizontal_gauge') {
+    card.appendChild(_buildGauge(event));
+  } else if (ct === 'coverage_comparison') {
+    card.appendChild(_buildCoverageComparison(event));
+  } else if (ct === 'radar' || ct === 'doughnut' || ct === 'bar_stacked' || ct === 'bar_horizontal' || ct === 'line') {
+    card.appendChild(_buildChartJs(event));
+  } else {
+    return; // unknown type
+  }
+
+  container.appendChild(card);
+  scrollToBottom();
+}
+
+// ── HORIZONTAL GAUGE ─────────────────────────────────────────
+function _buildGauge(event) {
+  const score = event.score || 0;
+  const color = _scoreColor(score);
+  const label = event.score_label || '';
+  const stats = event.extra_stats || {};
+
+  const statsHtml = Object.entries(stats)
+    .filter(([, v]) => v != null)
+    .map(([k, v]) => `
+      <div class="gauge-stat">
+        <div class="gauge-stat-label">${k}</div>
+        <div class="gauge-stat-value">${typeof v === 'number' && k.toLowerCase().includes('payout') ? '$' + v.toLocaleString() : _fmt(v)}</div>
+      </div>`).join('');
+
+  const wrap = document.createElement('div');
+  wrap.className = 'gauge-wrap';
+  wrap.innerHTML = `
+    <div class="gauge-track">
+      <div class="gauge-fill" style="width:${score}%;background:${color}"></div>
+    </div>
+    <div class="gauge-markers">
+      <span>0</span><span>Very Low</span><span>Moderate</span><span>High</span><span>100</span>
+    </div>
+    <div class="gauge-score-label">
+      <div>
+        <div class="gauge-score-num" style="color:${color}">${score.toFixed(0)}<span style="font-size:1rem;opacity:0.6">th %ile</span></div>
+      </div>
+      <div class="gauge-risk-badge" style="${_riskBadgeStyle(score)}">${label}</div>
+    </div>
+    ${statsHtml ? `<div class="gauge-stats">${statsHtml}</div>` : ''}
+  `;
+  return wrap;
+}
+
+// ── COVERAGE COMPARISON TABLE ────────────────────────────────
+function _buildCoverageComparison(event) {
+  const features = event.features || [];
+  const gap = event.coverage_gap || 0;
+
+  const rows = features.map(f => `
+    <tr>
+      <td>${f.feature}</td>
+      <td class="cov-nfip">${f.nfip}</td>
+      <td class="cov-private">${f.private}</td>
+    </tr>`).join('');
+
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <table class="cov-table">
+      <thead><tr>
+        <th>Feature</th>
+        <th class="cov-nfip">NFIP</th>
+        <th class="cov-private">Private Flood</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    ${gap > 0 ? `<div class="cov-gap-badge">⚠ Coverage gap: $${gap.toLocaleString()} above NFIP limit</div>` : ''}
+  `;
+  return wrap;
+}
+
+// ── CHART.JS CHARTS ─────────────────────────────────────────
+function _buildChartJs(event) {
+  // Destroy any existing instance with same id
+  const chartId = event.chart_id || `chart_${Date.now()}`;
+  if (_chartRegistry[chartId]) {
+    try { _chartRegistry[chartId].destroy(); } catch(e) {}
+    delete _chartRegistry[chartId];
+  }
+
+  const wrap = document.createElement('div');
+  const isRadar = event.chart_type === 'radar';
+  wrap.className = `chart-canvas-wrap ${isRadar ? 'radar' : ''}`;
+
+  const canvas = document.createElement('canvas');
+  canvas.id = chartId;
+  wrap.appendChild(canvas);
+
+  // Build Chart.js config
+  const chartJsType = {
+    'radar':          'radar',
+    'doughnut':       'doughnut',
+    'bar_stacked':    'bar',
+    'bar_horizontal': 'bar',
+    'line':           'line',
+  }[event.chart_type] || 'bar';
+
+  // Deep-clone options to avoid mutation; resolve placeholder callbacks
+  const opts = JSON.parse(JSON.stringify(event.options || {}));
+  _resolveCallbacks(opts);
+
+  // Ensure dark theme defaults
+  opts.plugins = opts.plugins || {};
+  opts.plugins.legend = opts.plugins.legend || {};
+  opts.plugins.legend.labels = opts.plugins.legend.labels || {};
+  opts.plugins.legend.labels.color = opts.plugins.legend.labels.color || 'rgb(248,249,250)';
+
+  const config = {
+    type: chartJsType,
+    data: event.data,
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      animation: { duration: 600 },
+      ...opts,
+    },
+  };
+
+  // Stacked bar needs stacked scales
+  if (event.chart_type === 'bar_stacked') {
+    config.options.scales = config.options.scales || {};
+    config.options.scales.x = { ...(config.options.scales.x || {}), stacked: true };
+    config.options.scales.y = { ...(config.options.scales.y || {}), stacked: true };
+  }
+
+  // Defer chart creation until canvas is in DOM
+  requestAnimationFrame(() => {
+    try {
+      const ctx = canvas.getContext('2d');
+      _chartRegistry[chartId] = new Chart(ctx, config);
+    } catch(e) {
+      console.warn('Chart.js render error:', e);
+    }
+  });
+
+  return wrap;
+}
+
+// Resolve placeholder callback strings (Chart.js callbacks must be functions)
+function _resolveCallbacks(obj) {
+  if (!obj || typeof obj !== 'object') return;
+  for (const key of Object.keys(obj)) {
+    const val = obj[key];
+    if (val === '__score_tooltip__') {
+      obj[key] = (ctx) => `${ctx.dataset.label}: ${ctx.raw}th percentile`;
+    } else if (val === '__pct_fmt__') {
+      obj[key] = (v) => v + '%';
+    } else if (val === '__dollar_fmt__') {
+      obj[key] = (v) => '$' + Number(v).toLocaleString();
+    } else if (typeof val === 'object') {
+      _resolveCallbacks(val);
+    }
+  }
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "timestamp": "2026-03-10T20:02:38.877663+00:00",
+  "judge": "claude-haiku-4-5-20251001",
+  "n": 5,
+  "overall": {
+    "faithfulness": 0.775,
+    "answer_relevancy": 0.75,
+    "context_precision": 0.44
+  },
+  "per_sample": [
+    {
+      "question": "Does NFIP flood insurance cover my finished basement?",
+      "faithfulness": 0.375,
+      "answer_relevancy": 0.95,
+      "context_precision": 1.0
+    },
+    {
+      "question": "What is the maximum building coverage under NFIP?",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9,
+      "context_precision": 0.2
+    },
+    {
+      "question": "How long is the waiting period for NFIP flood insurance?",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.95,
+      "context_precision": 0.4
+    },
+    {
+      "question": "Does flood insurance cover additional living expenses when I am displaced?",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.95,
+      "context_precision": 0.4
+    },
+    {
+      "question": "What is Risk Rating 2.0 and how does it affect my flood insurance premium?",
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.0,
+      "context_precision": 0.2
+    }
+  ]
+}

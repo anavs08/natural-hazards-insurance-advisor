@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hazard Advisor — Pipeline Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d12;
+    --surface: #111620;
+    --surface2: #161c28;
+    --border: #1e2740;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #7fff7f;
+    --text: #e2e8f0;
+    --muted: #4a5568;
+    --usgs: #ff6b35;
+    --noaa: #00e5ff;
+    --fema: #7fff7f;
+    --danger: #ff4455;
+    --warn: #ffcc00;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .logo-eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+
+  .clock {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  /* Launch panel */
+  .launch-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .launch-panel h2 {
+    font-size: 0.75rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1.25rem;
+  }
+
+  .launch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .param-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .param-group label {
+    font-size: 0.7rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .param-group input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+
+  .param-group input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .launch-btns {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    padding: 0.6rem 1.2rem;
+    border-radius: 6px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  .btn-primary:hover { background: #00c8e0; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border-color: var(--border);
+  }
+
+  .btn-ghost:hover { border-color: var(--text); color: var(--text); }
+
+  .btn-usgs { border-color: var(--usgs); color: var(--usgs); background: rgba(255,107,53,0.08); }
+  .btn-usgs:hover { background: rgba(255,107,53,0.18); }
+  .btn-noaa { border-color: var(--noaa); color: var(--noaa); background: rgba(0,229,255,0.08); }
+  .btn-noaa:hover { background: rgba(0,229,255,0.18); }
+  .btn-fema { border-color: var(--fema); color: var(--fema); background: rgba(127,255,127,0.08); }
+  .btn-fema:hover { background: rgba(127,255,127,0.18); }
+
+  /* Pipeline cards */
+  .pipelines {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 2rem;
+  }
+
+  .pipeline-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .pipeline-card.running { border-color: var(--accent); }
+  .pipeline-card.success { border-color: var(--accent3); }
+  .pipeline-card.failed  { border-color: var(--danger); }
+
+  .pipeline-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--color);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s ease;
+  }
+
+  .pipeline-card.running::before,
+  .pipeline-card.success::before { transform: scaleX(1); }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+  }
+
+  .source-tag {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--color);
+    box-shadow: 0 0 8px var(--color);
+  }
+
+  .dot.pulse {
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--color); }
+    50% { opacity: 0.4; box-shadow: 0 0 2px var(--color); }
+  }
+
+  .source-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color);
+  }
+
+  .status-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .status-badge.running { color: var(--accent); border-color: var(--accent); background: rgba(0,229,255,0.08); }
+  .status-badge.success { color: var(--accent3); border-color: var(--accent3); background: rgba(127,255,127,0.08); }
+  .status-badge.failed  { color: var(--danger); border-color: var(--danger); background: rgba(255,68,85,0.08); }
+
+  .card-title {
+    font-size: 1rem;
+    font-weight: 500;
+    margin-bottom: 0.25rem;
+  }
+
+  .card-subtitle {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 1.25rem;
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    margin-bottom: 1rem;
+  }
+
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.4rem;
+  }
+
+  .progress-stage {
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .progress-pct {
+    font-size: 0.72rem;
+    color: var(--color);
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+  }
+
+  .progress-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--color);
+    border-radius: 2px;
+    transition: width 0.5s ease;
+    box-shadow: 0 0 8px var(--color);
+  }
+
+  .progress-detail {
+    font-size: 0.68rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+    font-family: 'Space Mono', monospace;
+    min-height: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .stat-label {
+    font-size: 0.6rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .stat-value {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .stat-value.muted { color: var(--muted); font-size: 0.85rem; }
+
+  /* Summary bar */
+  .summary-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .summary-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .summary-label {
+    font-size: 0.6rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .summary-value {
+    font-size: 1.3rem;
+    font-weight: 600;
+    font-family: 'Space Mono', monospace;
+    color: var(--text);
+  }
+
+  .summary-value.accent { color: var(--accent); }
+
+  /* Log panel */
+  .log-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-top: 1.25rem;
+    overflow: hidden;
+  }
+
+  .log-header {
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .log-header span {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .log-body {
+    padding: 1rem 1.25rem;
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .log-entry {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  .log-entry .log-time { color: var(--border); flex-shrink: 0; }
+  .log-entry .log-source { flex-shrink: 0; }
+  .log-entry .log-source.usgs { color: var(--usgs); }
+  .log-entry .log-source.noaa { color: var(--noaa); }
+  .log-entry .log-source.fema { color: var(--fema); }
+  .log-entry .log-source.sys  { color: var(--accent); }
+  .log-entry .log-msg { color: var(--text); }
+  .log-entry.error .log-msg { color: var(--danger); }
+  .log-entry.success .log-msg { color: var(--accent3); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--surface2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">
+      <span class="logo-eyebrow">Natural Hazards Insurance Advisor</span>
+      <h1>Pipeline <span>Dashboard</span></h1>
+    </div>
+    <div class="header-right">
+      <div class="clock" id="clock">--:--:-- UTC</div>
+      <div style="font-size:0.7rem;color:var(--muted);font-family:'Space Mono',monospace;">
+        PHASE 2 · DATA INGESTION
+      </div>
+    </div>
+  </header>
+
+  <!-- Launch Panel -->
+  <div class="launch-panel">
+    <h2>Launch Parameters</h2>
+    <div class="launch-grid">
+      <div class="param-group">
+        <label>USGS — Days Back</label>
+        <input type="number" id="usgs-days" value="30" min="1" max="3650">
+      </div>
+      <div class="param-group">
+        <label>USGS — Min Magnitude</label>
+        <input type="number" id="usgs-mag" value="2.5" min="0" max="10" step="0.1">
+      </div>
+      <div class="param-group">
+        <label>NOAA — Start Year</label>
+        <input type="number" id="noaa-year" value="2020" min="1950" max="2026">
+      </div>
+      <div class="param-group">
+        <label>OpenFEMA — Start Year</label>
+        <input type="number" id="fema-year" value="2020" min="1978" max="2026">
+      </div>
+    </div>
+    <div class="launch-btns">
+      <button class="btn btn-primary" onclick="launchAll()">⚡ Run All Pipelines</button>
+      <button class="btn btn-usgs" onclick="launchSingle('usgs')">USGS Only</button>
+      <button class="btn btn-noaa" onclick="launchSingle('noaa')">NOAA Only</button>
+      <button class="btn btn-fema" onclick="launchSingle('fema')">OpenFEMA Only</button>
+      <button class="btn btn-ghost" onclick="refreshStatus()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <!-- Pipeline Cards -->
+  <div class="pipelines">
+
+    <!-- USGS Card -->
+    <div class="pipeline-card" id="card-usgs" style="--color: var(--usgs)">
+      <div class="card-header">
+        <div class="source-tag">
+          <div class="dot" id="dot-usgs"></div>
+          <span class="source-name">USGS</span>
+        </div>
+        <span class="status-badge" id="badge-usgs">idle</span>
+      </div>
+      <div class="card-title">Earthquake Catalog</div>
+      <div class="card-subtitle">ComCat · FDSN Event Web Service</div>
+      <div class="progress-wrap">
+        <div class="progress-header">
+          <span class="progress-stage" id="stage-usgs">—</span>
+          <span class="progress-pct" id="pct-usgs">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="bar-usgs" style="width:0%"></div>
+        </div>
+        <div class="progress-detail" id="detail-usgs">Waiting to start</div>
+      </div>
+      <div class="stats-row">
+        <div class="stat">
+          <span class="stat-label">Inserted</span>
+          <span class="stat-value" id="ins-usgs">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Updated</span>
+          <span class="stat-value" id="upd-usgs">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Rejected</span>
+          <span class="stat-value" id="rej-usgs">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOAA Card -->
+    <div class="pipeline-card" id="card-noaa" style="--color: var(--noaa)">
+      <div class="card-header">
+        <div class="source-tag">
+          <div class="dot" id="dot-noaa"></div>
+          <span class="source-name">NOAA</span>
+        </div>
+        <span class="status-badge" id="badge-noaa">idle</span>
+      </div>
+      <div class="card-title">Storm Events Database</div>
+      <div class="card-subtitle">NCEI · NWS Storm Data · 75–90 day lag</div>
+      <div class="progress-wrap">
+        <div class="progress-header">
+          <span class="progress-stage" id="stage-noaa">—</span>
+          <span class="progress-pct" id="pct-noaa">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="bar-noaa" style="width:0%"></div>
+        </div>
+        <div class="progress-detail" id="detail-noaa">Waiting to start</div>
+      </div>
+      <div class="stats-row">
+        <div class="stat">
+          <span class="stat-label">Inserted</span>
+          <span class="stat-value" id="ins-noaa">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Updated</span>
+          <span class="stat-value" id="upd-noaa">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Rejected</span>
+          <span class="stat-value" id="rej-noaa">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- OpenFEMA Card -->
+    <div class="pipeline-card" id="card-fema" style="--color: var(--fema)">
+      <div class="card-header">
+        <div class="source-tag">
+          <div class="dot" id="dot-fema"></div>
+          <span class="source-name">OpenFEMA</span>
+        </div>
+        <span class="status-badge" id="badge-fema">idle</span>
+      </div>
+      <div class="card-title">NFIP Flood Claims</div>
+      <div class="card-subtitle">Redacted Claims v2 · Not endorsed by FEMA</div>
+      <div class="progress-wrap">
+        <div class="progress-header">
+          <span class="progress-stage" id="stage-fema">—</span>
+          <span class="progress-pct" id="pct-fema">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="bar-fema" style="width:0%"></div>
+        </div>
+        <div class="progress-detail" id="detail-fema">Waiting to start</div>
+      </div>
+      <div class="stats-row">
+        <div class="stat">
+          <span class="stat-label">Inserted</span>
+          <span class="stat-value" id="ins-fema">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Updated</span>
+          <span class="stat-value" id="upd-fema">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Rejected</span>
+          <span class="stat-value" id="rej-fema">—</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Summary Bar -->
+  <div class="summary-bar">
+    <div class="summary-item">
+      <span class="summary-label">Total Records Inserted</span>
+      <span class="summary-value accent" id="total-inserted">—</span>
+    </div>
+    <div class="summary-item">
+      <span class="summary-label">Active Workers</span>
+      <span class="summary-value" id="active-workers">0</span>
+    </div>
+    <div class="summary-item">
+      <span class="summary-label">Last Run</span>
+      <span class="summary-value" style="font-size:0.9rem" id="last-run">—</span>
+    </div>
+    <div class="summary-item">
+      <span class="summary-label">API Endpoint</span>
+      <span class="summary-value" style="font-size:0.75rem;color:var(--muted)" id="api-url">localhost:5001</span>
+    </div>
+  </div>
+
+  <!-- Log Panel -->
+  <div class="log-panel">
+    <div class="log-header">
+      <span>Activity Log</span>
+      <button class="btn btn-ghost" style="padding:0.2rem 0.6rem;font-size:0.6rem" onclick="clearLog()">Clear</button>
+    </div>
+    <div class="log-body" id="log-body"></div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const API_BASE = "http://localhost:5001";
+const taskIds = { usgs: null, noaa: null, fema: null };
+const pollIntervals = { usgs: null, noaa: null, fema: null };
+let totalInserted = 0;
+
+// ============================================================
+// CLOCK
+// ============================================================
+function updateClock() {
+  const now = new Date();
+  document.getElementById("clock").textContent =
+    now.toUTCString().split(" ").slice(4).join(" ").replace("GMT", "UTC");
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ============================================================
+// LOGGING
+// ============================================================
+function log(source, msg, type = "") {
+  const body = document.getElementById("log-body");
+  const now = new Date().toISOString().split("T")[1].slice(0,8);
+  const entry = document.createElement("div");
+  entry.className = `log-entry ${type}`;
+  entry.innerHTML = `
+    <span class="log-time">${now}</span>
+    <span class="log-source ${source}">[${source.toUpperCase()}]</span>
+    <span class="log-msg">${msg}</span>
+  `;
+  body.appendChild(entry);
+  body.scrollTop = body.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById("log-body").innerHTML = "";
+}
+
+// ============================================================
+// CARD STATE UPDATES
+// ============================================================
+function setCardState(src, state) {
+  const card = document.getElementById(`card-${src}`);
+  const badge = document.getElementById(`badge-${src}`);
+  const dot = document.getElementById(`dot-${src}`);
+  card.className = `pipeline-card ${state}`;
+  badge.className = `status-badge ${state}`;
+  badge.textContent = state;
+  dot.className = `dot ${state === "running" ? "pulse" : ""}`;
+}
+
+function updateProgress(src, pct, stage, detail) {
+  document.getElementById(`bar-${src}`).style.width = `${pct}%`;
+  document.getElementById(`pct-${src}`).textContent = `${pct}%`;
+  document.getElementById(`stage-${src}`).textContent = stage || "—";
+  document.getElementById(`detail-${src}`).textContent = detail || "";
+}
+
+function updateStats(src, inserted, updated, rejected) {
+  const fmt = n => n != null ? n.toLocaleString() : "—";
+  document.getElementById(`ins-${src}`).textContent = fmt(inserted);
+  document.getElementById(`upd-${src}`).textContent = fmt(updated);
+  document.getElementById(`rej-${src}`).textContent = fmt(rejected);
+}
+
+function updateSummary() {
+  const active = Object.values(taskIds).filter(id => id !== null).length;
+  document.getElementById("active-workers").textContent = active;
+  document.getElementById("total-inserted").textContent =
+    totalInserted > 0 ? totalInserted.toLocaleString() : "—";
+  document.getElementById("last-run").textContent =
+    new Date().toLocaleTimeString();
+}
+
+// ============================================================
+// LAUNCH PIPELINES
+// Calls the Flask Tool Gateway to dispatch Celery tasks.
+// ============================================================
+async function launchSingle(src) {
+  const params = getParams();
+  const endpoints = {
+    usgs: { tool: "pipelines.usgs", body: { days: params.usgsDays, min_mag: params.usgsMag } },
+    noaa: { tool: "pipelines.noaa", body: { start_year: params.noaaYear } },
+    fema: { tool: "pipelines.fema", body: { start_year: params.femaYear } },
+  };
+  const { tool, body } = endpoints[src];
+  log("sys", `Dispatching ${src.toUpperCase()} pipeline...`);
+  setCardState(src, "running");
+  updateProgress(src, 0, "dispatching", "Sending to worker...");
+
+  try {
+    const resp = await fetch(`${API_BASE}/pipelines/launch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Session-ID": "dashboard-session" },
+      body: JSON.stringify({ pipeline: src, ...body }),
+    });
+    const data = await resp.json();
+    if (data.task_id) {
+      taskIds[src] = data.task_id;
+      log(src, `Worker started — task ${data.task_id.slice(0,8)}...`);
+      startPolling(src, data.task_id);
+    } else {
+      log(src, `Failed to start: ${data.error || "unknown"}`, "error");
+      setCardState(src, "failed");
+    }
+  } catch (e) {
+    // Demo mode — simulate progress if API not running
+    log("sys", "API not reachable — running in demo mode", "");
+    simulatePipeline(src);
+  }
+  updateSummary();
+}
+
+async function launchAll() {
+  log("sys", "Launching all 3 pipelines in parallel...");
+  await Promise.all([
+    launchSingle("usgs"),
+    launchSingle("noaa"),
+    launchSingle("fema"),
+  ]);
+}
+
+function getParams() {
+  return {
+    usgsDays: parseInt(document.getElementById("usgs-days").value) || 30,
+    usgsMag: parseFloat(document.getElementById("usgs-mag").value) || 2.5,
+    noaaYear: parseInt(document.getElementById("noaa-year").value) || 2020,
+    femaYear: parseInt(document.getElementById("fema-year").value) || 2020,
+  };
+}
+
+// ============================================================
+// POLLING — check task progress every 2 seconds
+// ============================================================
+function startPolling(src, taskId) {
+  if (pollIntervals[src]) clearInterval(pollIntervals[src]);
+  pollIntervals[src] = setInterval(() => pollTask(src, taskId), 2000);
+}
+
+async function pollTask(src, taskId) {
+  try {
+    const resp = await fetch(`${API_BASE}/pipelines/status/${taskId}`, {
+      headers: { "X-Session-ID": "dashboard-session" }
+    });
+    const data = await resp.json();
+    handleTaskUpdate(src, data);
+  } catch (e) {
+    // silent — demo mode handles separately
+  }
+}
+
+function handleTaskUpdate(src, data) {
+  const state = (data.state || "").toLowerCase();
+
+  if (state === "progress") {
+    const meta = data.info || {};
+    updateProgress(src, meta.percent || 0, meta.stage, meta.detail);
+  } else if (state === "success") {
+    clearInterval(pollIntervals[src]);
+    taskIds[src] = null;
+    setCardState(src, "success");
+    updateProgress(src, 100, "complete", data.info?.detail || "Done");
+    const r = data.result || {};
+    updateStats(src, r.inserted, r.updated, r.rejected);
+    totalInserted += r.inserted || 0;
+    log(src, `Complete — ${(r.inserted||0).toLocaleString()} inserted`, "success");
+    updateSummary();
+  } else if (state === "failure") {
+    clearInterval(pollIntervals[src]);
+    taskIds[src] = null;
+    setCardState(src, "failed");
+    log(src, `Failed: ${data.info || "unknown error"}`, "error");
+    updateSummary();
+  }
+}
+
+// ============================================================
+// DEMO MODE — simulates pipeline progress without backend
+// ============================================================
+function simulatePipeline(src) {
+  const steps = [
+    [5,  "starting",  "Initializing pipeline..."],
+    [15, "fetching",  "Connecting to data source..."],
+    [30, "fetching",  "Downloading data..."],
+    [50, "inserting", "Processing records..."],
+    [70, "inserting", "Batch insert in progress..."],
+    [85, "inserting", "Finalizing..."],
+    [100,"complete",  "Done!"],
+  ];
+  const mockStats = {
+    usgs: { inserted: 222,    updated: 0, rejected: 0 },
+    noaa: { inserted: 213029, updated: 0, rejected: 0 },
+    fema: { inserted: 136852, updated: 0, rejected: 0 },
+  };
+
+  let i = 0;
+  const durations = [400, 800, 1500, 1200, 1500, 800, 500];
+  function step() {
+    if (i >= steps.length) {
+      setCardState(src, "success");
+      const s = mockStats[src];
+      updateStats(src, s.inserted, s.updated, s.rejected);
+      totalInserted += s.inserted;
+      log(src, `Complete — ${s.inserted.toLocaleString()} records (demo)`, "success");
+      updateSummary();
+      return;
+    }
+    const [pct, stage, detail] = steps[i];
+    updateProgress(src, pct, stage, detail);
+    if (pct === 100) { setCardState(src, "success"); }
+    i++;
+    setTimeout(step, durations[i - 1] || 1000);
+  }
+  step();
+}
+
+async function refreshStatus() {
+  log("sys", "Refreshing status from API...");
+  // Re-poll any active tasks
+  for (const [src, taskId] of Object.entries(taskIds)) {
+    if (taskId) pollTask(src, taskId);
+  }
+}
+
+// Init log
+log("sys", "Dashboard initialized — ready to launch pipelines");
+log("sys", `API target: ${API_BASE}`);
+</script>
+</body>
+</html>

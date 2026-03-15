@@ -1,0 +1,21 @@
+# Natural Hazards Insurance Advisor — Phase 2
+# Install with: pip install -r requirements.txt
+
+# Web framework (Tool Gateway)
+Flask>=3.0.0
+
+# PostgreSQL + PostGIS driver
+psycopg2-binary>=2.9.9
+
+# HTTP requests (pipeline fetches)
+requests>=2.31.0
+
+# Data validation
+pydantic>=2.6.0
+jsonschema>=4.21.0
+
+# Task queue + broker (Phase 2 — workers)
+celery>=5.3.6
+redis>=5.0.0
+flask-cors>=4.0.0
+anthropic>=0.40.0
