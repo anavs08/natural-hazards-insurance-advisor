@@ -1,12 +1,27 @@
+# Secrets
 .env
+*.key
+
+# Python
 *.pyc
 __pycache__/
 .venv/
 venv/
+*.egg-info/
+
+# Logs and outputs
 logs/
 *.log
-.DS_Store
-node_modules/
-*.pdf
 eval_*.json
 pc_eval_*.json
+
+# macOS
+.DS_Store
+
+# Large data files — pipelines re-download these
+pipelines/data/
+*.csv.gz
+
+# IDE
+.idea/
+.vscode/
