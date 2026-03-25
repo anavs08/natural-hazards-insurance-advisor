@@ -4,8 +4,8 @@ A multi-agent AI system that helps homeowners understand their flood, earthquake
 
 Built with Claude (Anthropic), PostgreSQL, and pgvector. Deployed as a streaming web chat interface.
 
-**Live demo video:** *(add link)*  
-**Report:** See `docs/natural_hazards_advisor_final_report.pdf`
+**Live demo video:** https://drive.google.com/file/d/1jDP2NbZYv0DUlagrR-ez0d1MFnyIjyAY/view?usp=sharing  
+**Report:** https://drive.google.com/file/d/1YJfpplo_G6LrS9CdK1A4150hDqxTVk0D/view?usp=sharing
 
 ---
 
